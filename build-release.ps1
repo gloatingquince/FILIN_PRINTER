@@ -29,7 +29,7 @@ foreach ($line in $sdkLines) {
 }
 foreach ($required in @(8, 10)) {
     if (-not ($sdkMajors | Where-Object { $_ -ge $required })) {
-        throw "Для релиза нужны .NET SDK $required или новее. Установленные SDK: $($sdkLines -join '; ')"
+        throw "Для релиза нужны .NET SDK 8 и 10. Установленные SDK: $($sdkLines -join '; ')"
     }
 }
 
@@ -46,13 +46,24 @@ if (-not $iscc) {
     throw "Не найден Inno Setup 6 compiler (ISCC.exe). Установите Inno Setup 6."
 }
 
+# IMPORTANT: keep the staging paths fixed. The .iss file uses paths relative
+# to installer\FILIN_BatchExport.iss; putting a tag (especially one beginning
+# with 'v') into those paths caused ISPP to resolve the payload incorrectly.
+$stagingName = "_FILIN_BatchExport_Staging"
+$stagingDir = Join-Path $projectRoot "dist\$stagingName"
+$payloadDir = Join-Path $stagingDir "payload"
+
 $releaseName = "FILIN_BatchExport-$Version"
 $releaseDir = Join-Path $projectRoot "dist\$releaseName"
-$payloadDir = Join-Path $releaseDir "payload"
+
+if (Test-Path -LiteralPath $stagingDir) {
+    Remove-Item -LiteralPath $stagingDir -Recurse -Force
+}
 if (Test-Path -LiteralPath $releaseDir) {
     Remove-Item -LiteralPath $releaseDir -Recurse -Force
 }
 New-Item -ItemType Directory -Force -Path $payloadDir | Out-Null
+New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
 
 $targets = @("net8.0-windows", "net10.0-windows")
 foreach ($tfm in $targets) {
@@ -105,30 +116,30 @@ FILIN Batch Export $Version
 "@ | Set-Content -LiteralPath $releaseReadme -Encoding UTF8
 
 Write-Host "Компиляция Inno Setup installer..." -ForegroundColor Cyan
-$versionDefine = '/DMyAppVersion="' + $Version + '"'
+$numericVersion = $Version -replace '^v', ''
+$versionDefine = '/DMyAppVersion="' + $numericVersion + '"'
 & $iscc $versionDefine $installerScript
 if ($LASTEXITCODE -ne 0) {
     throw "ISCC завершился ошибкой при сборке установщика."
 }
 
-# Inno Setup validates OutputBaseFilename independently of preprocessor
-# values. Keep that directive static and add the Git tag after compilation.
-$compiledSetupPath = Join-Path $releaseDir "FILIN_BatchExport-Setup.exe"
+# The .iss writes to the fixed staging directory. Only after a successful
+# compile is the versioned setup moved to the final release folder.
+$compiledSetupPath = Join-Path $stagingDir "FILIN_BatchExport-Setup.exe"
 $setupPath = Join-Path $releaseDir "FILIN_BatchExport-Setup-$Version.exe"
 
 if (!(Test-Path -LiteralPath $compiledSetupPath)) {
     throw "Inno Setup завершился без ожидаемого файла: $compiledSetupPath"
 }
 
-if (Test-Path -LiteralPath $setupPath) {
-    Remove-Item -LiteralPath $setupPath -Force
-}
-
-Move-Item -LiteralPath $compiledSetupPath -Destination $setupPath
+Move-Item -LiteralPath $compiledSetupPath -Destination $setupPath -Force
 
 if (!(Test-Path -LiteralPath $setupPath)) {
-    throw "Не удалось переименовать установщик: $setupPath"
+    throw "Не удалось переместить установщик: $setupPath"
 }
+
+# Staging contains only temporary payload and the unversioned installer.
+Remove-Item -LiteralPath $stagingDir -Recurse -Force
 
 Write-Host "`nРелизная сборка готова:" -ForegroundColor Green
 Write-Host $setupPath

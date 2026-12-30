@@ -178,3 +178,8 @@ Inno Setup собирает файл под фиксированным имен�
 После успешной компиляции `build-release.ps1` переименовывает его в
 `FILIN_BatchExport-Setup-<tag>.exe` (например, `FILIN_BatchExport-Setup-v0.1.0.exe`).
 Это исключает ошибку валидации `OutputBaseFilename` при передаче версии релиза.
+
+
+### Исправление путей Inno Setup для тегов с префиксом v
+
+Сборка использует фиксированный staging-каталог `dist\_FILIN_BatchExport_Staging` для payload и промежуточного установщика. Inno Setup больше не строит пути `Source` и `OutputDir` из тега релиза. После успешной компиляции `build-release.ps1` перемещает установщик в `dist\FILIN_BatchExport-<tag>` и добавляет тег в имя EXE. Это предотвращает ошибочное разбиение пути для тегов вида `v0.1.0`.

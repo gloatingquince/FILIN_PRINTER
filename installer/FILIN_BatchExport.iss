@@ -3,7 +3,7 @@
 #endif
 
 #define MyAppName "FILIN Batch Export"
-#define PayloadRoot "..\dist\FILIN_BatchExport-" + MyAppVersion + "\payload"
+#define PayloadRoot "..\dist\_FILIN_BatchExport_Staging\payload"
 
 [Setup]
 AppId={{9A7F2B51-8D30-4D0A-AF11-25B5F1000001}
@@ -18,7 +18,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 UninstallDisplayName={#MyAppName}
-OutputDir=..\dist\FILIN_BatchExport-{#MyAppVersion}
+OutputDir=..\dist\_FILIN_BatchExport_Staging
 OutputBaseFilename=FILIN_BatchExport-Setup
 Compression=lzma2/ultra64
 SolidCompression=yes
