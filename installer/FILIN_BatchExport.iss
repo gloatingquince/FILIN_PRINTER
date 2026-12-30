@@ -1,4 +1,4 @@
-#ifndef MyAppVersion
+﻿#ifndef MyAppVersion
   #define MyAppVersion "0.1.0"
 #endif
 
@@ -109,7 +109,7 @@ begin
   end;
 end;
 
-procedure SearchRegistryInstallKey(const RootKey: HKEY; const KeyName: String);
+procedure SearchRegistryInstallKey(const RootKey: Integer; const KeyName: String);
 var
   Value: String;
 begin
@@ -129,7 +129,7 @@ begin
     ConsiderRevitCandidate(Value);
 end;
 
-procedure SearchAutodeskRegistry(const RootKey: HKEY);
+procedure SearchAutodeskRegistry(const RootKey: Integer);
 var
   Names, ChildNames: TArrayOfString;
   BaseKey, KeyName: String;
@@ -158,7 +158,7 @@ begin
   end;
 end;
 
-procedure SearchUninstallRegistry(const RootKey: HKEY);
+procedure SearchUninstallRegistry(const RootKey: Integer);
 var
   Names: TArrayOfString;
   KeyName, DisplayName, Value: String;
@@ -188,7 +188,7 @@ begin
   end;
 end;
 
-procedure SearchAppPaths(const RootKey: HKEY);
+procedure SearchAppPaths(const RootKey: Integer);
 var
   Value: String;
   KeyName: String;
