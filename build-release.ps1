@@ -111,9 +111,23 @@ if ($LASTEXITCODE -ne 0) {
     throw "ISCC завершился ошибкой при сборке установщика."
 }
 
+# Inno Setup validates OutputBaseFilename independently of preprocessor
+# values. Keep that directive static and add the Git tag after compilation.
+$compiledSetupPath = Join-Path $releaseDir "FILIN_BatchExport-Setup.exe"
 $setupPath = Join-Path $releaseDir "FILIN_BatchExport-Setup-$Version.exe"
+
+if (!(Test-Path -LiteralPath $compiledSetupPath)) {
+    throw "Inno Setup завершился без ожидаемого файла: $compiledSetupPath"
+}
+
+if (Test-Path -LiteralPath $setupPath) {
+    Remove-Item -LiteralPath $setupPath -Force
+}
+
+Move-Item -LiteralPath $compiledSetupPath -Destination $setupPath
+
 if (!(Test-Path -LiteralPath $setupPath)) {
-    throw "Установщик не найден после сборки: $setupPath"
+    throw "Не удалось переименовать установщик: $setupPath"
 }
 
 Write-Host "`nРелизная сборка готова:" -ForegroundColor Green

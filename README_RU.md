@@ -170,3 +170,11 @@ Workflow:
 - WPF-привязка в `BatchExportWindow` явно названа `WpfBinding`, чтобы не конфликтовать с `Autodesk.Revit.DB.Binding`.
 
 Проверены статически все места, перечисленные в последнем логе CI. Полная компиляция требует Windows runner с .NET SDK и NuGet restore; локально в рабочей среде SDK отсутствует.
+
+
+### Исправление имени установщика
+
+Inno Setup собирает файл под фиксированным именем `FILIN_BatchExport-Setup.exe`.
+После успешной компиляции `build-release.ps1` переименовывает его в
+`FILIN_BatchExport-Setup-<tag>.exe` (например, `FILIN_BatchExport-Setup-v0.1.0.exe`).
+Это исключает ошибку валидации `OutputBaseFilename` при передаче версии релиза.
