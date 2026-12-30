@@ -1,3 +1,4 @@
+using System.IO;
 using MessageBox = System.Windows.MessageBox;
 using Autodesk.Revit.DB;
 using FILIN.BatchExport.Models;
@@ -6,6 +7,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using WpfBinding = System.Windows.Data.Binding;
 
 namespace FILIN.BatchExport.UI;
 
@@ -198,13 +200,13 @@ public sealed class BatchExportWindow : Window
         _grid.Columns.Add(new DataGridCheckBoxColumn
         {
             Header = "Выбор",
-            Binding = new Binding(nameof(SheetItem.IsSelected)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
+            Binding = new WpfBinding(nameof(SheetItem.IsSelected)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
             Width = 58
         });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "Номер", Binding = new Binding(nameof(SheetItem.Number)), Width = 110, IsReadOnly = true });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "Название", Binding = new Binding(nameof(SheetItem.Name)), Width = new DataGridLength(1, DataGridLengthUnitType.Star), IsReadOnly = true });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "Размер штампа / листа", Binding = new Binding(nameof(SheetItem.SizeText)), Width = 170, IsReadOnly = true });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "Формат PDF", Binding = new Binding(nameof(SheetItem.PdfPaperFormatText)), Width = 190, IsReadOnly = true });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "Семейство штампа", Binding = new Binding(nameof(SheetItem.TitleBlockName)), Width = 190, IsReadOnly = true });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "Номер", Binding = new WpfBinding(nameof(SheetItem.Number)), Width = 110, IsReadOnly = true });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "Название", Binding = new WpfBinding(nameof(SheetItem.Name)), Width = new DataGridLength(1, DataGridLengthUnitType.Star), IsReadOnly = true });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "Размер штампа / листа", Binding = new WpfBinding(nameof(SheetItem.SizeText)), Width = 170, IsReadOnly = true });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "Формат PDF", Binding = new WpfBinding(nameof(SheetItem.PdfPaperFormatText)), Width = 190, IsReadOnly = true });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "Семейство штампа", Binding = new WpfBinding(nameof(SheetItem.TitleBlockName)), Width = 190, IsReadOnly = true });
     }
 }

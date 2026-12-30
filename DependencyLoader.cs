@@ -1,3 +1,4 @@
+using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
@@ -45,9 +46,10 @@ internal static class DependencyLoader
                 path = candidate;
         }
 
-        return !string.IsNullOrWhiteSpace(path) && File.Exists(path)
-            ? context.LoadFromAssemblyPath(path)
-            : null;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return null;
+
+        return context.LoadFromAssemblyPath(path!);
     }
 
     private static IntPtr ResolveUnmanagedDll(Assembly assembly, string libraryName)
@@ -56,6 +58,6 @@ internal static class DependencyLoader
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             return IntPtr.Zero;
 
-        return NativeLibrary.Load(path);
+        return NativeLibrary.Load(path!);
     }
 }

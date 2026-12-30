@@ -158,3 +158,15 @@ Workflow:
 Выбор папки реализован через `Microsoft.Win32.OpenFolderDialog` из WPF.
 В `iTextSharp.LGPLv2.Core` тип PDF-потока называется `PrStream` (не `PRStream`);
 в PDF-процессоре используются правильные имена типа.
+
+
+## Исправление CI: System.IO и iTextSharp.LGPLv2.Core 3.8.7
+
+Исправлены ошибки компиляции, обнаруженные в GitHub Actions:
+
+- добавлены явные `using System.IO;` в файлы, работающие с файлами и каталогами;
+- `PdfName` приведён к именам членов библиотеки 3.8.7 (`Contents`, `Xobject`, `Subtype`, `Form`, `Resources`, `Image`, `Parent`);
+- обращения к элементам `PdfArray` заменены на индексатор (`array[index]`);
+- WPF-привязка в `BatchExportWindow` явно названа `WpfBinding`, чтобы не конфликтовать с `Autodesk.Revit.DB.Binding`.
+
+Проверены статически все места, перечисленные в последнем логе CI. Полная компиляция требует Windows runner с .NET SDK и NuGet restore; локально в рабочей среде SDK отсутствует.

@@ -1,3 +1,4 @@
+using System.IO;
 using iTextSharp.text.pdf;
 using System.Globalization;
 using System.Text;
@@ -51,7 +52,7 @@ public static class PdfColorProcessor
             {
                 PdfDictionary page = reader.GetPageN(pageNumber);
                 PdfDictionary? resources = GetInheritedResources(page);
-                ProcessContents(page.Get(PdfName.CONTENTS), resources, profile, result, processedStreams);
+                ProcessContents(page.Get(PdfName.Contents), resources, profile, result, processedStreams);
 
                 if (resources != null)
                     ProcessResources(reader, resources, profile, result, processedStreams);
@@ -96,7 +97,7 @@ public static class PdfColorProcessor
         {
             for (int i = 0; i < array.Size; i++)
             {
-                PdfObject? item = PdfReader.GetPdfObject(array.GetPdfObject(i));
+                PdfObject? item = PdfReader.GetPdfObject(array[i]);
                 if (item is PrStream contentStream)
                     ProcessStream(contentStream, inheritedResources, profile, result, processed);
             }
@@ -110,7 +111,7 @@ public static class PdfColorProcessor
         PdfProcessingResult result,
         HashSet<PrStream> processed)
     {
-        PdfDictionary? xObjects = ResolveDictionary(resources.Get(PdfName.XOBJECT));
+        PdfDictionary? xObjects = ResolveDictionary(resources.Get(PdfName.Xobject));
         if (xObjects != null)
         {
             foreach (PdfName key in xObjects.Keys)
@@ -119,15 +120,15 @@ public static class PdfColorProcessor
                 if (value is not PrStream stream)
                     continue;
 
-                PdfName? subtype = stream.GetAsName(PdfName.SUBTYPE);
-                if (PdfName.FORM.Equals(subtype))
+                PdfName? subtype = stream.GetAsName(PdfName.Subtype);
+                if (PdfName.Form.Equals(subtype))
                 {
-                    PdfDictionary? nestedResources = ResolveDictionary(stream.Get(PdfName.RESOURCES)) ?? resources;
+                    PdfDictionary? nestedResources = ResolveDictionary(stream.Get(PdfName.Resources)) ?? resources;
                     ProcessStream(stream, nestedResources, profile, result, processed);
                     if (nestedResources != null && !ReferenceEquals(nestedResources, resources))
                         ProcessResources(reader, nestedResources, profile, result, processed);
                 }
-                else if (PdfName.IMAGE.Equals(subtype))
+                else if (PdfName.Image.Equals(subtype))
                 {
                     // Recoloring raster samples is intentionally not part of this vector operator pass.
                     if (processed.Add(stream))
@@ -148,7 +149,7 @@ public static class PdfColorProcessor
                 PdfNumber? patternType = patternStream.GetAsNumber(new PdfName("PatternType"));
                 if (patternType?.IntValue == 1)
                 {
-                    PdfDictionary? nestedResources = ResolveDictionary(patternStream.Get(PdfName.RESOURCES)) ?? resources;
+                    PdfDictionary? nestedResources = ResolveDictionary(patternStream.Get(PdfName.Resources)) ?? resources;
                     ProcessStream(patternStream, nestedResources, profile, result, processed);
                     if (nestedResources != null && !ReferenceEquals(nestedResources, resources))
                         ProcessResources(reader, nestedResources, profile, result, processed);
@@ -163,10 +164,10 @@ public static class PdfColorProcessor
         PdfDictionary? current = page;
         while (current != null)
         {
-            PdfDictionary? resources = ResolveDictionary(current.Get(PdfName.RESOURCES));
+            PdfDictionary? resources = ResolveDictionary(current.Get(PdfName.Resources));
             if (resources != null)
                 return resources;
-            current = ResolveDictionary(current.Get(PdfName.PARENT));
+            current = ResolveDictionary(current.Get(PdfName.Parent));
         }
         return null;
     }
@@ -185,7 +186,7 @@ public static class PdfColorProcessor
             return;
 
         byte[] source = PdfReader.GetStreamBytes(stream);
-        PdfDictionary? streamResources = ResolveDictionary(stream.Get(PdfName.RESOURCES)) ?? inheritedResources;
+        PdfDictionary? streamResources = ResolveDictionary(stream.Get(PdfName.Resources)) ?? inheritedResources;
         var colorSpaces = BuildColorSpaceMap(streamResources);
         RewriteResult rewritten = PdfContentRewriter.Rewrite(source, profile, colorSpaces);
 
@@ -239,14 +240,14 @@ public static class PdfColorProcessor
 
         if (value is PdfArray array && array.Size > 0)
         {
-            PdfObject? first = PdfReader.GetPdfObject(array.GetPdfObject(0));
+            PdfObject? first = PdfReader.GetPdfObject(array[0]);
             if (first is not PdfName firstName)
                 return ColorSpaceInfo.Unknown;
 
             string type = firstName.ToString();
             if (type == "/ICCBased" && array.Size > 1)
             {
-                PdfDictionary? icc = ResolveDictionary(array.GetPdfObject(1));
+                PdfDictionary? icc = ResolveDictionary(array[1]);
                 int n = icc?.GetAsNumber(new PdfName("N"))?.IntValue ?? 0;
                 // ICC components are treated as nominal device components. This is
                 // a channel-level approximation, not an ICC color-managed conversion.
@@ -255,7 +256,7 @@ public static class PdfColorProcessor
 
             if (type == "/Pattern" && array.Size > 1)
             {
-                ColorSpaceInfo baseSpace = ParseColorSpace(PdfReader.GetPdfObject(array.GetPdfObject(1)));
+                ColorSpaceInfo baseSpace = ParseColorSpace(PdfReader.GetPdfObject(array[1]));
                 return baseSpace.Kind switch
                 {
                     ColorSpaceKind.Gray => ColorSpaceInfo.PatternGray,
