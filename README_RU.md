@@ -151,3 +151,10 @@ Workflow:
 Установщик попросит указать папку Revit 2025, определит версию `Revit.exe` и развернёт соответствующую сборку в `%AppData%\Autodesk\Revit\Addins\2025\FILIN.BatchExport`. Файлы двух runtime находятся в разных подпапках, а `.addin` указывает только на совместимую DLL. Все операции выполняются для текущего пользователя, права администратора не запрашиваются. Пользовательская иконка и ярлыки не включены.
 
 Для публикации из GitHub Actions репозиторию нужно разрешить workflow-процессу запись Releases: Settings → Actions → General → Workflow permissions → Read and write permissions.
+
+## Исправление CI: WPF/WinForms и iTextSharp stream type
+
+Для совместимости WPF с .NET 8 и .NET 10 проект не включает `UseWindowsForms`.
+Выбор папки реализован через `Microsoft.Win32.OpenFolderDialog` из WPF.
+В `iTextSharp.LGPLv2.Core` тип PDF-потока называется `PrStream` (не `PRStream`);
+в PDF-процессоре используются правильные имена типа.

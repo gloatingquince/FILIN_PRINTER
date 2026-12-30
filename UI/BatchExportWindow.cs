@@ -166,9 +166,17 @@ public sealed class BatchExportWindow : Window
         var browse = new Button { Content = "Обзор…", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(8, 0, 0, 0) };
         browse.Click += (_, _) =>
         {
-            using var dialog = new System.Windows.Forms.FolderBrowserDialog { SelectedPath = _folder.Text };
-            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-                _folder.Text = dialog.SelectedPath;
+            var dialog = new Microsoft.Win32.OpenFolderDialog
+            {
+                Title = "Выберите папку экспорта",
+                InitialDirectory = Directory.Exists(_folder.Text)
+                    ? _folder.Text
+                    : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                Multiselect = false
+            };
+
+            if (dialog.ShowDialog(this) == true)
+                _folder.Text = dialog.FolderName;
         };
         DockPanel.SetDock(browse, Dock.Right);
         folderRow.Children.Add(browse);

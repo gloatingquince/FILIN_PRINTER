@@ -45,7 +45,7 @@ public static class PdfColorProcessor
             // Create the stamper before stream modifications so changed indirect objects
             // are written back by iTextSharp when the document is closed.
             stamper = new PdfStamper(reader, output);
-            var processedStreams = new HashSet<PRStream>(ReferenceComparer<PRStream>.Instance);
+            var processedStreams = new HashSet<PrStream>(ReferenceComparer<PrStream>.Instance);
 
             for (int pageNumber = 1; pageNumber <= reader.NumberOfPages; pageNumber++)
             {
@@ -83,10 +83,10 @@ public static class PdfColorProcessor
         PdfDictionary? inheritedResources,
         PdfColorProfile profile,
         PdfProcessingResult result,
-        HashSet<PRStream> processed)
+        HashSet<PrStream> processed)
     {
         PdfObject? resolved = contentsObject == null ? null : PdfReader.GetPdfObject(contentsObject);
-        if (resolved is PRStream stream)
+        if (resolved is PrStream stream)
         {
             ProcessStream(stream, inheritedResources, profile, result, processed);
             return;
@@ -97,7 +97,7 @@ public static class PdfColorProcessor
             for (int i = 0; i < array.Size; i++)
             {
                 PdfObject? item = PdfReader.GetPdfObject(array.GetPdfObject(i));
-                if (item is PRStream contentStream)
+                if (item is PrStream contentStream)
                     ProcessStream(contentStream, inheritedResources, profile, result, processed);
             }
         }
@@ -108,7 +108,7 @@ public static class PdfColorProcessor
         PdfDictionary resources,
         PdfColorProfile profile,
         PdfProcessingResult result,
-        HashSet<PRStream> processed)
+        HashSet<PrStream> processed)
     {
         PdfDictionary? xObjects = ResolveDictionary(resources.Get(PdfName.XOBJECT));
         if (xObjects != null)
@@ -116,7 +116,7 @@ public static class PdfColorProcessor
             foreach (PdfName key in xObjects.Keys)
             {
                 PdfObject? value = PdfReader.GetPdfObject(xObjects.Get(key));
-                if (value is not PRStream stream)
+                if (value is not PrStream stream)
                     continue;
 
                 PdfName? subtype = stream.GetAsName(PdfName.SUBTYPE);
@@ -142,7 +142,7 @@ public static class PdfColorProcessor
             foreach (PdfName key in patterns.Keys)
             {
                 PdfObject? value = PdfReader.GetPdfObject(patterns.Get(key));
-                if (value is not PRStream patternStream)
+                if (value is not PrStream patternStream)
                     continue;
 
                 PdfNumber? patternType = patternStream.GetAsNumber(new PdfName("PatternType"));
@@ -175,11 +175,11 @@ public static class PdfColorProcessor
         => obj == null ? null : PdfReader.GetPdfObject(obj) as PdfDictionary;
 
     private static void ProcessStream(
-        PRStream stream,
+        PrStream stream,
         PdfDictionary? inheritedResources,
         PdfColorProfile profile,
         PdfProcessingResult result,
-        HashSet<PRStream> processed)
+        HashSet<PrStream> processed)
     {
         if (!processed.Add(stream))
             return;

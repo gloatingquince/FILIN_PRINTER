@@ -3,7 +3,6 @@
     <!-- Revit 2025.0-2025.4 runs on .NET 8; Revit 2025.5+ runs on .NET 10. -->
     <TargetFrameworks>net8.0-windows;net10.0-windows</TargetFrameworks>
     <UseWPF>true</UseWPF>
-    <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
