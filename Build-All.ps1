@@ -1,45 +1,36 @@
+[CmdletBinding()]
 param(
-    [string]$TargetFramework = "",
-    [string]$RevitInstallDir = "$env:ProgramFiles\Autodesk\Revit 2025",
-    [string]$Configuration = "Release"
+    [string]$TargetFramework = '',
+    [string]$RevitExePath = '',
+    [string]$Configuration = 'Release'
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = 'Stop'
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    throw ".NET SDK не найден. Установите .NET 8 SDK или .NET 10 SDK. Для Revit 2025.5+ нужен .NET 10 SDK."
+    throw '.NET SDK не найден. Установите .NET 8 SDK или .NET 10 SDK.'
 }
 
 if (-not [string]::IsNullOrWhiteSpace($TargetFramework) -and
-    $TargetFramework -notin @("net8.0-windows", "net10.0-windows")) {
+    $TargetFramework -notin @('net8.0-windows', 'net10.0-windows')) {
     throw "Неподдерживаемый TargetFramework: $TargetFramework"
 }
 
-$project = Join-Path $PSScriptRoot "FILIN.BatchExport.csproj"
-if (-not (Test-Path -LiteralPath $project)) {
+$project = Join-Path $PSScriptRoot 'FILIN.BatchExport.csproj'
+if (!(Test-Path -LiteralPath $project)) {
     throw "Не найден проект: $project"
 }
 
 if ([string]::IsNullOrWhiteSpace($TargetFramework)) {
-    $revitExe = Join-Path $RevitInstallDir "Revit.exe"
-    if (!(Test-Path -LiteralPath $revitExe)) {
-        throw "Не найден Revit.exe: $revitExe. Укажите -RevitInstallDir или -TargetFramework."
-    }
-
-    $versionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($revitExe)
-    $versionText = $versionInfo.ProductVersion
-    if ([string]::IsNullOrWhiteSpace($versionText)) { $versionText = $versionInfo.FileVersion }
-    if ($versionText -notmatch '25\.(\d+)') {
-        throw "Не удалось определить обновление Revit 2025: $versionText"
-    }
-
-    $update = [int]$Matches[1]
-    $TargetFramework = if ($update -ge 5) { "net10.0-windows" } else { "net8.0-windows" }
+    . (Join-Path $PSScriptRoot 'RevitDetection.ps1')
+    $revit = Resolve-FilinRevit2025 -RevitExePath $RevitExePath
+    $TargetFramework = $revit.Framework
+    Write-Host "Найден Revit 2025: $($revit.RevitExe) ($($revit.Version))" -ForegroundColor Cyan
 }
 
 $sdkLines = & dotnet --list-sdks
-if ($LASTEXITCODE -ne 0) { throw "Не удалось получить список .NET SDK." }
-$requiredMajor = if ($TargetFramework -eq "net10.0-windows") { 10 } else { 8 }
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось получить список .NET SDK.' }
+$requiredMajor = if ($TargetFramework -eq 'net10.0-windows') { 10 } else { 8 }
 $hasSdk = $false
 foreach ($line in $sdkLines) {
     if ($line -match '^\s*(\d+)\.\d+\.\d+' -and [int]$Matches[1] -ge $requiredMajor) {

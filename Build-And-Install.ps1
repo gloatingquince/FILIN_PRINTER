@@ -1,15 +1,23 @@
+[CmdletBinding()]
 param(
-    [string]$RevitInstallDir = "$env:ProgramFiles\Autodesk\Revit 2025"
+    [string]$RevitExePath = ''
 )
 
-$ErrorActionPreference = "Stop"
-$buildScript = Join-Path $PSScriptRoot "Build-All.ps1"
-$installScript = Join-Path $PSScriptRoot "Install.ps1"
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'RevitDetection.ps1')
 
-& $buildScript -RevitInstallDir $RevitInstallDir
-if ($LASTEXITCODE -ne 0) { throw "Сборка не завершена." }
+# Detect once so both build and install use exactly the same Revit runtime.
+$revit = Resolve-FilinRevit2025 -RevitExePath $RevitExePath
+Write-Host "Обнаружен Revit 2025: $($revit.RevitExe)" -ForegroundColor Cyan
+Write-Host "Версия: $($revit.Version); runtime: $($revit.Framework)"
 
-& $installScript -RevitInstallDir $RevitInstallDir
-if ($LASTEXITCODE -ne 0) { throw "Установка не завершена." }
+$buildScript = Join-Path $PSScriptRoot 'Build-All.ps1'
+$installScript = Join-Path $PSScriptRoot 'Install.ps1'
+
+& $buildScript -RevitExePath $revit.RevitExe
+if ($LASTEXITCODE -ne 0) { throw 'Сборка не завершена.' }
+
+& $installScript -RevitExePath $revit.RevitExe
+if ($LASTEXITCODE -ne 0) { throw 'Установка не завершена.' }
 
 Write-Host "`nГотово. Перезапустите Revit 2025 и откройте вкладку FILIN." -ForegroundColor Green

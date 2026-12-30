@@ -1,42 +1,32 @@
+[CmdletBinding()]
 param(
-    [string]$RevitInstallDir = "$env:ProgramFiles\Autodesk\Revit 2025"
+    [string]$RevitExePath = ""
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'RevitDetection.ps1')
 
-$revitExe = Join-Path $RevitInstallDir "Revit.exe"
-$revitApi = Join-Path $RevitInstallDir "RevitAPI.dll"
-if (!(Test-Path $revitExe) -or !(Test-Path $revitApi)) {
-    throw "Не найден Revit 2025. Укажите корректную папку через -RevitInstallDir."
-}
-
-$versionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($revitExe)
-$versionText = $versionInfo.ProductVersion
-if ([string]::IsNullOrWhiteSpace($versionText)) { $versionText = $versionInfo.FileVersion }
-if ($versionText -notmatch '25\.(\d+)') {
-    throw "Не удалось определить обновление Revit 2025 из версии: $versionText"
-}
-
-# Revit 2025.0-2025.4: .NET 8. Revit 2025.5+: .NET 10.
-$updateNumber = [int]$Matches[1]
-$tfm = if ($updateNumber -ge 5) { "net10.0-windows" } else { "net8.0-windows" }
+$revit = Resolve-FilinRevit2025 -RevitExePath $RevitExePath
+$tfm = $revit.Framework
 $buildDir = Join-Path $PSScriptRoot "bin\Release\$tfm"
-$dll = Join-Path $buildDir "FILIN.BatchExport.dll"
+$dll = Join-Path $buildDir 'FILIN.BatchExport.dll'
 
-if (!(Test-Path $dll)) {
+if (!(Test-Path -LiteralPath $dll -PathType Leaf)) {
     throw "Не найдена сборка $tfm. Сначала выполните Build-All.ps1. Ожидается: $dll"
 }
 
-$addinRoot = Join-Path $env:APPDATA "Autodesk\Revit\Addins\2025"
-$installDir = Join-Path $addinRoot "FILIN.BatchExport"
-if (Test-Path $installDir) {
+# Per-user Revit add-in locations; no HKLM, Program Files or elevation is used.
+$addinRoot = Join-Path $env:APPDATA 'Autodesk\Revit\Addins\2025'
+$installDir = Join-Path $addinRoot 'FILIN.BatchExport'
+New-Item -ItemType Directory -Force -Path $addinRoot | Out-Null
+
+if (Test-Path -LiteralPath $installDir) {
     Remove-Item -LiteralPath $installDir -Recurse -Force
 }
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 
-# Preserve relative paths and copy all managed/native NuGet runtime dependencies,
-# including the .deps.json file used by AssemblyDependencyResolver.
-Get-ChildItem -Path $buildDir -File -Recurse | ForEach-Object {
+# Copy the complete publish output, including managed/native NuGet dependencies.
+Get-ChildItem -LiteralPath $buildDir -File -Recurse | ForEach-Object {
     $relative = $_.FullName.Substring($buildDir.Length).TrimStart([char[]]'\/')
     $destination = Join-Path $installDir $relative
     $destinationDir = Split-Path -Parent $destination
@@ -44,7 +34,9 @@ Get-ChildItem -Path $buildDir -File -Recurse | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $destination -Force
 }
 
-$assemblyPath = [Security.SecurityElement]::Escape((Join-Path $installDir "FILIN.BatchExport.dll"))
+$assemblyPath = [Security.SecurityElement]::Escape(
+    (Join-Path $installDir 'FILIN.BatchExport.dll')
+)
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <RevitAddIns>
@@ -59,10 +51,12 @@ $manifest = @"
 </RevitAddIns>
 "@
 
-New-Item -ItemType Directory -Force -Path $addinRoot | Out-Null
-Set-Content -Path (Join-Path $addinRoot "FILIN.BatchExport.addin") -Value $manifest -Encoding UTF8
+$manifestPath = Join-Path $addinRoot 'FILIN.BatchExport.addin'
+Set-Content -LiteralPath $manifestPath -Value $manifest -Encoding UTF8
 
-Write-Host "FILIN Batch Export установлен для Revit $versionText ($tfm)." -ForegroundColor Green
+Write-Host "FILIN Batch Export установлен для Revit 2025 ($($revit.Version), $tfm)." -ForegroundColor Green
+Write-Host "Обнаружен Revit.exe: $($revit.RevitExe)"
 Write-Host "Папка установки: $installDir"
-Write-Host "Профили PDF: $env:APPDATA\FILIN\BatchExport\profiles.json"
-Write-Host "Перезапустите Revit."
+Write-Host "Профили PDF сохраняются отдельно: $env:APPDATA\FILIN\BatchExport"
+Write-Host 'Установка выполнена для текущего пользователя, права администратора не требуются.' -ForegroundColor Green
+Write-Host 'Перезапустите Revit 2025.'

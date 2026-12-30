@@ -43,62 +43,257 @@ Type: files; Name: "{userappdata}\Autodesk\Revit\Addins\2025\FILIN.BatchExport.a
 
 [Code]
 var
-  RevitDirPage: TInputDirWizardPage;
   SelectedTargetFramework: String;
+  DetectedRevitExe: String;
+  DetectedRevitVersion: String;
+  DetectedRevitMinor: Integer;
+  RevitExePage: TInputFileWizardPage;
 
-procedure InitializeWizard;
+function CandidateToRevitExe(const Candidate: String): String;
+var
+  Value: String;
+  P: Integer;
 begin
-  RevitDirPage := CreateInputDirPage(
-    wpWelcome,
-    'Папка Revit 2025',
-    'Укажите расположение Autodesk Revit 2025',
-    'Установщик определит версию Revit и выберет совместимую сборку .NET 8 или .NET 10.',
-    False,
-    ''
-  );
-  RevitDirPage.Add('Папка, в которой находится Revit.exe:');
-  RevitDirPage.Values[0] := ExpandConstant('{autopf}\Autodesk\Revit 2025');
+  Value := Trim(Candidate);
+  if Value = '' then
+  begin
+    Result := '';
+    Exit;
+  end;
+
+  { DisplayIcon values can look like: "C:\\...\\Revit.exe",0 }
+  P := Pos('.EXE', UpperCase(Value));
+  if P > 0 then
+    Value := Copy(Value, 1, P + 3);
+
+  StringChangeEx(Value, '"', '', True);
+  Value := Trim(Value);
+
+  if CompareText(ExtractFileName(Value), 'Revit.exe') = 0 then
+    Result := Value
+  else
+    Result := AddBackslash(Value) + 'Revit.exe';
 end;
 
-function NextButtonClick(CurPageID: Integer): Boolean;
+procedure ConsiderRevitCandidate(const Candidate: String);
 var
-  RevitExe: String;
+  ExePath: String;
   Major, Minor, Revision, Build: Word;
+  VersionText: String;
 begin
-  Result := True;
+  ExePath := CandidateToRevitExe(Candidate);
+  if (ExePath = '') or (not FileExists(ExePath)) then
+    Exit;
 
-  if CurPageID = RevitDirPage.ID then
+  if not GetVersionComponents(ExePath, Major, Minor, Revision, Build) then
+    Exit;
+
+  if Major <> 25 then
+    Exit;
+
+  VersionText := IntToStr(Major) + '.' + IntToStr(Minor) + '.' +
+    IntToStr(Revision) + '.' + IntToStr(Build);
+
+  { If several 2025 installations are registered, use the newest update. }
+  if (DetectedRevitExe = '') or
+     (Minor > DetectedRevitMinor) then
   begin
-    RevitExe := AddBackslash(Trim(RevitDirPage.Values[0])) + 'Revit.exe';
-
-    if not FileExists(RevitExe) then
-    begin
-      MsgBox('В выбранной папке не найден Revit.exe.' + #13#10 + RevitExe,
-        mbError, MB_OK);
-      Result := False;
-      exit;
-    end;
-
-    if not GetVersionComponents(RevitExe, Major, Minor, Revision, Build) then
-    begin
-      MsgBox('Не удалось определить версию Revit.exe.', mbError, MB_OK);
-      Result := False;
-      exit;
-    end;
-
-    if Major <> 25 then
-    begin
-      MsgBox('Этот установщик предназначен для Revit 2025. Обнаружена версия ' +
-        IntToStr(Major) + '.' + IntToStr(Minor) + '.', mbError, MB_OK);
-      Result := False;
-      exit;
-    end;
+    DetectedRevitExe := ExePath;
+    DetectedRevitVersion := VersionText;
+    DetectedRevitMinor := Minor;
 
     if Minor >= 5 then
       SelectedTargetFramework := 'net10.0-windows'
     else
       SelectedTargetFramework := 'net8.0-windows';
   end;
+end;
+
+procedure SearchRegistryInstallKey(const RootKey: HKEY; const KeyName: String);
+var
+  Value: String;
+begin
+  if RegQueryStringValue(RootKey, KeyName, 'InstallLocation', Value) then
+    ConsiderRevitCandidate(Value);
+  if RegQueryStringValue(RootKey, KeyName, 'InstallPath', Value) then
+    ConsiderRevitCandidate(Value);
+  if RegQueryStringValue(RootKey, KeyName, 'InstallDir', Value) then
+    ConsiderRevitCandidate(Value);
+  if RegQueryStringValue(RootKey, KeyName, 'InstallationLocation', Value) then
+    ConsiderRevitCandidate(Value);
+  if RegQueryStringValue(RootKey, KeyName, 'RevitInstallPath', Value) then
+    ConsiderRevitCandidate(Value);
+  if RegQueryStringValue(RootKey, KeyName, 'DisplayIcon', Value) then
+    ConsiderRevitCandidate(Value);
+  if RegQueryStringValue(RootKey, KeyName, '', Value) then
+    ConsiderRevitCandidate(Value);
+end;
+
+procedure SearchAutodeskRegistry(const RootKey: HKEY);
+var
+  Names, ChildNames: TArrayOfString;
+  BaseKey, KeyName: String;
+  I, J: Integer;
+begin
+  BaseKey := 'SOFTWARE\Autodesk\Revit';
+  SearchRegistryInstallKey(RootKey, BaseKey + '\2025');
+  SearchRegistryInstallKey(RootKey, BaseKey + '\Autodesk Revit 2025');
+  SearchRegistryInstallKey(RootKey, BaseKey);
+
+  if RegGetSubkeyNames(RootKey, BaseKey, Names) then
+  begin
+    for I := 0 to GetArrayLength(Names) - 1 do
+    begin
+      if Pos('2025', UpperCase(Names[I])) > 0 then
+      begin
+        KeyName := BaseKey + '\' + Names[I];
+        SearchRegistryInstallKey(RootKey, KeyName);
+
+        { Some Autodesk builds keep the install values one level deeper. }
+        if RegGetSubkeyNames(RootKey, KeyName, ChildNames) then
+          for J := 0 to GetArrayLength(ChildNames) - 1 do
+            SearchRegistryInstallKey(RootKey, KeyName + '\' + ChildNames[J]);
+      end;
+    end;
+  end;
+end;
+
+procedure SearchUninstallRegistry(const RootKey: HKEY);
+var
+  Names: TArrayOfString;
+  KeyName, DisplayName, Value: String;
+  I: Integer;
+begin
+  if not RegGetSubkeyNames(RootKey,
+    'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', Names) then
+    Exit;
+
+  for I := 0 to GetArrayLength(Names) - 1 do
+  begin
+    KeyName := 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Names[I];
+    DisplayName := '';
+    if RegQueryStringValue(RootKey, KeyName, 'DisplayName', DisplayName) then
+    begin
+      if (Pos('REVIT', UpperCase(DisplayName)) > 0) and
+         (Pos('2025', UpperCase(DisplayName)) > 0) then
+      begin
+        if RegQueryStringValue(RootKey, KeyName, 'InstallLocation', Value) then
+          ConsiderRevitCandidate(Value);
+        if RegQueryStringValue(RootKey, KeyName, 'InstallPath', Value) then
+          ConsiderRevitCandidate(Value);
+        if RegQueryStringValue(RootKey, KeyName, 'DisplayIcon', Value) then
+          ConsiderRevitCandidate(Value);
+      end;
+    end;
+  end;
+end;
+
+procedure SearchAppPaths(const RootKey: HKEY);
+var
+  Value: String;
+  KeyName: String;
+begin
+  KeyName := 'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Revit.exe';
+  if RegQueryStringValue(RootKey, KeyName, '', Value) then
+    ConsiderRevitCandidate(Value);
+end;
+
+procedure AutoDetectRevit2025;
+begin
+  DetectedRevitExe := '';
+  DetectedRevitVersion := '';
+  DetectedRevitMinor := -1;
+  SelectedTargetFramework := '';
+
+  { Normal Autodesk installation folders first. }
+  ConsiderRevitCandidate(ExpandConstant('{autopf}\Autodesk\Revit 2025'));
+  ConsiderRevitCandidate(ExpandConstant('{autopf32}\Autodesk\Revit 2025'));
+  ConsiderRevitCandidate('C:\Autodesk\Revit 2025');
+
+  { Autodesk product registration, both registry views and current user. }
+  SearchAutodeskRegistry(HKEY_LOCAL_MACHINE_64);
+  SearchAutodeskRegistry(HKEY_LOCAL_MACHINE_32);
+  SearchAutodeskRegistry(HKEY_CURRENT_USER_64);
+  SearchAutodeskRegistry(HKEY_CURRENT_USER_32);
+
+  { Windows uninstall records are the most common source of custom paths. }
+  SearchUninstallRegistry(HKEY_LOCAL_MACHINE_64);
+  SearchUninstallRegistry(HKEY_LOCAL_MACHINE_32);
+  SearchUninstallRegistry(HKEY_CURRENT_USER_64);
+  SearchUninstallRegistry(HKEY_CURRENT_USER_32);
+
+  { Optional App Paths registration. }
+  SearchAppPaths(HKEY_LOCAL_MACHINE_64);
+  SearchAppPaths(HKEY_CURRENT_USER_64);
+end;
+
+function ValidateSelectedRevitExe(const Candidate: String): Boolean;
+var
+  ExePath: String;
+  Major, Minor, Revision, Build: Word;
+begin
+  Result := False;
+  ExePath := CandidateToRevitExe(Candidate);
+
+  if (ExePath = '') or (not FileExists(ExePath)) then
+  begin
+    MsgBox('Не удалось найти Revit.exe. Укажите именно файл Revit.exe.',
+      mbError, MB_OK);
+    Exit;
+  end;
+
+  if not GetVersionComponents(ExePath, Major, Minor, Revision, Build) then
+  begin
+    MsgBox('Не удалось прочитать версию файла Revit.exe.', mbError, MB_OK);
+    Exit;
+  end;
+
+  if Major <> 25 then
+  begin
+    MsgBox('Нужен Revit 2025. Выбран файл версии ' +
+      IntToStr(Major) + '.' + IntToStr(Minor) + '.', mbError, MB_OK);
+    Exit;
+  end;
+
+  DetectedRevitExe := ExePath;
+  DetectedRevitVersion := IntToStr(Major) + '.' + IntToStr(Minor) + '.' +
+    IntToStr(Revision) + '.' + IntToStr(Build);
+  DetectedRevitMinor := Minor;
+
+  if Minor >= 5 then
+    SelectedTargetFramework := 'net10.0-windows'
+  else
+    SelectedTargetFramework := 'net8.0-windows';
+
+  Result := True;
+end;
+
+procedure InitializeWizard;
+begin
+  AutoDetectRevit2025;
+
+  { Normally this page is never shown. It is only a fallback for installations
+    that have no usable Autodesk/Windows registry entry. The user selects the
+    executable itself, not a guessed installation folder. }
+  if DetectedRevitExe = '' then
+  begin
+    RevitExePage := CreateInputFilePage(
+      wpWelcome,
+      'Автоматическое обнаружение Revit 2025',
+      'Не удалось автоматически определить расположение Revit 2025.',
+      'Укажите файл Revit.exe. Это требуется только для нестандартной установки.'
+    );
+    RevitExePage.Add('Файл Revit.exe:', 'Revit executable (Revit.exe)|Revit.exe|Executable files (*.exe)|*.exe', 'exe');
+    RevitExePage.Values[0] := ExpandConstant('{autopf}\Autodesk\Revit 2025\Revit.exe');
+  end;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+
+  if (RevitExePage <> nil) and (CurPageID = RevitExePage.ID) then
+    Result := ValidateSelectedRevitExe(RevitExePage.Values[0]);
 end;
 
 function UseNet8: Boolean;
@@ -127,15 +322,22 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
+    if SelectedTargetFramework = '' then
+      RaiseException('Не определена совместимая сборка для Revit 2025.');
+
     AddinRoot := ExpandConstant('{userappdata}\Autodesk\Revit\Addins\2025');
-    ForceDirectories(AddinRoot);
+    if not ForceDirectories(AddinRoot) then
+      RaiseException('Не удалось создать пользовательскую папку надстроек Revit: ' + AddinRoot);
 
     if SelectedTargetFramework = 'net10.0-windows' then
       AssemblyPath := ExpandConstant('{app}\net10.0-windows\FILIN.BatchExport.dll')
     else
       AssemblyPath := ExpandConstant('{app}\net8.0-windows\FILIN.BatchExport.dll');
-    ManifestPath := AddinRoot + '\FILIN.BatchExport.addin';
 
+    if not FileExists(AssemblyPath) then
+      RaiseException('Не найдена DLL выбранной сборки: ' + AssemblyPath);
+
+    ManifestPath := AddinRoot + '\FILIN.BatchExport.addin';
     Manifest :=
       '<?xml version="1.0" encoding="utf-8"?>' + #13#10 +
       '<RevitAddIns>' + #13#10 +
@@ -151,5 +353,8 @@ begin
 
     if not SaveStringToFile(ManifestPath, Manifest, False) then
       RaiseException('Не удалось создать манифест Revit: ' + ManifestPath);
+
+    Log('FILIN Batch Export installed for ' + DetectedRevitVersion +
+      ' using ' + SelectedTargetFramework + '.');
   end;
 end;
