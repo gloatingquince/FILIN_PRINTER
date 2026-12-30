@@ -1,0 +1,76 @@
+name: FILIN Batch Export Manual Windows Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build (for example, v1.0.0)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark the GitHub Release as a prerelease"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: filin-batch-export-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish Windows release
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out selected branch or ref
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET 8 and .NET 10 SDKs
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup installation failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Build installer for Revit 2025
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.tag }}
+        run: |
+          if (!(Test-Path -LiteralPath ".\build-release.ps1")) {
+            throw "build-release.ps1 was not found in the repository root."
+          }
+          if (!(Test-Path -LiteralPath ".\installer\FILIN_BatchExport.iss")) {
+            throw "installer\FILIN_BatchExport.iss was not found."
+          }
+
+          & .\build-release.ps1 -Version $env:RELEASE_VERSION -Configuration Release
+          if ($LASTEXITCODE -ne 0) {
+            throw "The release build failed. See the build log above."
+          }
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3.1.0
+        with:
+          tag_name: ${{ inputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: FILIN Batch Export ${{ inputs.tag }}
+          files: dist/FILIN_BatchExport-${{ inputs.tag }}/FILIN_BatchExport-Setup-${{ inputs.tag }}.exe
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          prerelease: ${{ inputs.prerelease }}

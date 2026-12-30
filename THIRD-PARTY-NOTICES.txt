@@ -1,0 +1,24 @@
+FILIN Batch Export — third-party notices
+
+Runtime dependency:
+
+  iTextSharp.LGPLv2.Core 3.8.7
+  License: LGPL-2.0-only
+  NuGet: https://www.nuget.org/packages/iTextSharp.LGPLv2.Core/3.8.7
+  License text: https://www.gnu.org/licenses/old-licenses/lgpl-2.0.html
+
+Build-time Revit API reference packages:
+
+  Nice3point.Revit.Api.RevitAPI 2025.4.60
+  Nice3point.Revit.Api.RevitAPIUI 2025.4.60
+  NuGet: https://www.nuget.org/packages/Nice3point.Revit.Api.RevitAPI/2025.4.60
+  NuGet: https://www.nuget.org/packages/Nice3point.Revit.Api.RevitAPIUI/2025.4.60
+
+The Revit API packages are used only as compile-time references. Their runtime
+assets are excluded and RevitAPI.dll / RevitAPIUI.dll are not included in the
+installer. The API assemblies are supplied by the user's installed Autodesk Revit.
+The NuGet package description states that the references are sourced from the
+original files in the corresponding Revit installation image.
+
+Review the exact package license metadata and Autodesk redistribution terms
+before making a public release. The product does not include Revit API DLLs.
